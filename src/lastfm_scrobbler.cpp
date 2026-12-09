@@ -8,7 +8,6 @@
 #include "stdafx.h"
 
 #include "lastfm_scrobbler.h"
-#include "lastfm_client.h"
 #include "lastfm_settings.h"
 #include "lastfm_state.h"
 #include "debug.h"
@@ -20,8 +19,8 @@
 #include <thread>
 #include <chrono>
 
-LastfmScrobbler::LastfmScrobbler(LastfmClient& client)
-    : client(client), queue(client, [this]() { handleInvalidSessionOnce(); }),
+LastfmScrobbler::LastfmScrobbler(IScrobbleApi& client, LastfmQueue::Store store)
+    : client(client), queue(client, store, [this]() { handleInvalidSessionOnce(); }),
       worker(
           client, queue,
           []
@@ -34,10 +33,18 @@ LastfmScrobbler::LastfmScrobbler(LastfmClient& client)
           [this]() { handleInvalidSessionOnce(); })
 {
     queue.setShuttingDownFlag(&shuttingDown);
-    worker.start();
-    LFM_DEBUG("Startup: authenticated=" << (client.isAuthenticated() ? "yes" : "no")
-                                        << " suspended=" << (client.isSuspended() ? "yes" : "no")
-                                        << " pending=" << (unsigned)queue.getPendingScrobbleCount());
+    if (client.isAuthenticated())
+        startWorker();
+}
+
+void LastfmScrobbler::startWorker()
+{
+    if (shuttingDown.load(std::memory_order_acquire) || !worker.start())
+        return;
+
+    LFM_DEBUG(client.name() << " startup: authenticated=" << (client.isAuthenticated() ? "yes" : "no")
+                            << " suspended=" << (client.isSuspended() ? "yes" : "no")
+                            << " pending=" << (unsigned)queue.getPendingScrobbleCount());
 }
 
 LastfmScrobbler::~LastfmScrobbler()
@@ -83,7 +90,8 @@ void LastfmScrobbler::dispatchRetryIfDue(const char* reasonTag)
     const std::size_t pending = queue.getPendingScrobbleCount();
     const bool due = pending > 0 ? queue.hasDueScrobble(now) : false;
 
-    LFM_DEBUG("Dispatch gate (" << reasonTag << "): due=" << (due ? "yes" : "no") << " pending=" << (unsigned)pending);
+    LFM_DEBUG(client.name() << " dispatch gate (" << reasonTag << "): due=" << (due ? "yes" : "no")
+                            << " pending=" << (unsigned)pending);
 
     // Only dispatch if due and no worker is already running.
     if (due)
@@ -98,7 +106,7 @@ bool LastfmScrobbler::onNowPlaying(const LastfmTrackInfo& track)
     // Hard opt-out: NP disabled by prefs
     if (lastfm::settings::disableNowPlaying())
     {
-        LFM_DEBUG("NowPlaying disabled by prefs.");
+        LFM_DEBUG(client.name() << " NowPlaying disabled by prefs.");
         return false;
     }
 
@@ -118,12 +126,12 @@ void LastfmScrobbler::refreshPendingMetadata(std::uint64_t id, const LastfmTrack
 }
 
 std::uint64_t LastfmScrobbler::queueScrobble(const LastfmTrackInfo& track, double playbackSeconds,
-                                             std::time_t startWallclock, bool refreshOnSubmit)
+                                             std::time_t startWallclock, bool refreshOnSubmit, std::uint64_t id)
 {
     if (!client.isAuthenticated() || client.isSuspended())
         return 0;
 
-    return queue.queueScrobbleForRetry(track, playbackSeconds, refreshOnSubmit, startWallclock);
+    return queue.queueScrobbleForRetry(track, playbackSeconds, refreshOnSubmit, startWallclock, id);
 }
 
 void LastfmScrobbler::retryAsync()
@@ -142,7 +150,7 @@ void LastfmScrobbler::handleInvalidSessionOnce()
     if (invalidSessionHandled.exchange(true))
         return;
 
-    LFM_INFO("Invalid session detected. Clearing auth once.");
+    LFM_INFO(client.name() << " invalid session detected. Clearing auth once.");
 
     worker.postInvalidSession(); // block side-effects immediately (thread-safe)
 
@@ -151,9 +159,12 @@ void LastfmScrobbler::handleInvalidSessionOnce()
         {
             if (shuttingDown.load())
                 return;
-            lastfmClearAuthentication();
-            popup_message::g_show("Your Last.fm session is no longer valid.\n"
-                                  "Please authenticate again from Preferences > Tools > Foo Scrobbler.",
+            const std::string error = client.sessionError();
+            client.logout();
+            popup_message::g_show(PFC_string_formatter()
+                                      << "Your " << client.name() << " session is no longer valid.\n"
+                                      << error.c_str() << (error.empty() ? "" : "\n")
+                                      << "Please authenticate again from Preferences > Tools > Foo Scrobbler.",
                                   "Foo Scrobbler");
         });
 }
@@ -172,6 +183,7 @@ void LastfmScrobbler::onAuthenticationRecovered()
 {
     // Lift invalid-session backoff ONLY
     resetInvalidSessionHandling();
+    startWorker();
     worker.postAuthRecovered();
 }
 

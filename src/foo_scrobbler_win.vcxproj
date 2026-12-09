@@ -322,11 +322,16 @@
     <ClCompile Include="lastfm_scrobbler.cpp" />
     <ClCompile Include="lastfm_settings.cpp" />
     <ClCompile Include="lastfm_state.cpp" />
+    <ClCompile Include="lastfm_stats.cpp" />
+    <ClCompile Include="lastfm_stats_window.cpp" />
     <ClCompile Include="lastfm_tracker.cpp" />
     <ClCompile Include="lastfm_util.cpp" />
     <ClCompile Include="lastfm_web_api.cpp" />
     <ClCompile Include="lastfm_worker.cpp" />
+    <ClCompile Include="listenbrainz.cpp" />
+    <ClCompile Include="listenbrainz_client.cpp" />
     <ClCompile Include="main.cpp" />
+    <ClCompile Include="scrobbling.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="debug.h" />
@@ -342,14 +347,19 @@
     <ClInclude Include="lastfm_queue.h" />
     <ClInclude Include="lastfm_rules.h" />
     <ClInclude Include="lastfm_scrobbler.h" />
+    <ClInclude Include="lastfm_scrobble_api.h" />
     <ClInclude Include="lastfm_scrobble_result.h" />
     <ClInclude Include="lastfm_settings.h" />
     <ClInclude Include="lastfm_state.h" />
+    <ClInclude Include="lastfm_stats.h" />
     <ClInclude Include="lastfm_tracker.h" />
     <ClInclude Include="lastfm_track_info.h" />
     <ClInclude Include="lastfm_util.h" />
     <ClInclude Include="lastfm_web_api.h" />
     <ClInclude Include="lastfm_worker.h" />
+    <ClInclude Include="listenbrainz.h" />
+    <ClInclude Include="listenbrainz_client.h" />
+    <ClInclude Include="scrobbling.h" />
     <ClInclude Include="sdk_bootstrap.h" />
     <ClInclude Include="stdafx.h" />
     <ClInclude Include="version.h" />

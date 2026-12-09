@@ -11,6 +11,7 @@
 #include "lastfm_core.h"
 #include "lastfm_settings.h"
 #include "lastfm_state.h"
+#include "listenbrainz.h"
 
 #include <foobar2000/SDK/coreDarkMode.h>
 #include <helpers/atl-misc.h>
@@ -35,7 +36,8 @@ constexpr int kTemplateControlGap = 8;
 
 enum
 {
-    TabScrobbling = 0,
+    TabServices = 0,
+    TabScrobbling,
     TabTags,
     TabExclusions,
     TabCount
@@ -45,7 +47,7 @@ enum ControlId
 {
     IdTabs = 1000,
     IdConsoleCombo,
-    IdAuthStatus,
+    IdListenBrainzToken,
     IdShowPlaybackMenu,
     IdDisableNowPlaying,
     IdOnlyLibrary,
@@ -285,6 +287,21 @@ const std::pair<const char*, bool> kAuthFlow[] = {{"User not authenticated.", fa
                                                   {"Authentication cleared. Pending scrobbles are kept.", false}};
 static_assert(std::size(kAuthFlow) == static_cast<std::size_t>(Authenticator::FlowStatus::Cleared) + 1);
 
+const std::pair<const char*, bool> kListenBrainzFlow[] = {
+    {"User not authenticated.", false},
+    {"Paste your user token, then complete authentication.", true},
+    {"Checking the user token...", true},
+    {"ListenBrainz rejected the user token.", true},
+    {"Could not check the user token. Please try again.", true},
+    {"Authentication cleared. Pending scrobbles are kept.", false}};
+static_assert(std::size(kListenBrainzFlow) == static_cast<std::size_t>(ListenBrainzFlow::Cleared) + 1);
+
+std::string authenticatedStatusText(const std::string& user, std::size_t pending)
+{
+    const std::string text = "Authenticated as " + user + ".";
+    return pending ? text + " " + std::to_string(pending) + " pending." : text;
+}
+
 class LastfmPreferencesPage : public CWindowImpl<LastfmPreferencesPage, CWindow>, public preferences_page_instance
 {
   public:
@@ -368,6 +385,7 @@ class LastfmPreferencesPage : public CWindowImpl<LastfmPreferencesPage, CWindow>
         dark_.AddDialog(m_hWnd);
         addDarkControl(tabs_);
 
+        insertTab(TabServices, L"Services");
         insertTab(TabScrobbling, L"Scrobbling");
         insertTab(TabTags, L"Tags");
         insertTab(TabExclusions, L"Exclusions");
@@ -380,13 +398,14 @@ class LastfmPreferencesPage : public CWindowImpl<LastfmPreferencesPage, CWindow>
             WIN32_OP_D(::SetWindowSubclass(page, pageSubclassProc, 0, reinterpret_cast<DWORD_PTR>(m_hWnd)));
         }
 
+        createServicesPage();
         createScrobblingPage();
         createTagsPage();
         createExclusionsPage();
 
         applyDialogFont();
 
-        TabCtrl_SetCurSel(tabs_, TabScrobbling);
+        TabCtrl_SetCurSel(tabs_, TabServices);
         showSelectedTab();
 
         RECT rc{};
@@ -460,6 +479,12 @@ class LastfmPreferencesPage : public CWindowImpl<LastfmPreferencesPage, CWindow>
         {
             Authenticator& authenticator = LastfmCore::instance().authenticator();
             lastfmIsAuthenticated() ? authenticator.clearAuthentication() : authenticator.authenticateAsync();
+            refreshAuthStatus();
+        }
+        else if (reinterpret_cast<HWND>(lp) == listenbrainzButton_)
+        {
+            listenbrainzIsAuthenticated() ? listenbrainzClearAuthentication()
+                                          : listenbrainzAuthenticate(utf8FromWindow(listenbrainzToken_));
             refreshAuthStatus();
         }
         else if (id == IdOnlyLibrary)
@@ -538,11 +563,11 @@ class LastfmPreferencesPage : public CWindowImpl<LastfmPreferencesPage, CWindow>
         return header;
     }
 
-    HWND addEdit(HWND parent, int id, int x, int y)
+    HWND addEdit(HWND parent, int id, int x, int y, DWORD style = 0)
     {
         return addDarkControl(::CreateWindowExW(
-            WS_EX_CLIENTEDGE, L"EDIT", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL, x, y, 360, 23, parent,
-            reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), core_api::get_my_instance(), nullptr));
+            WS_EX_CLIENTEDGE, L"EDIT", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL | style, x, y, 360, 23,
+            parent, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), core_api::get_my_instance(), nullptr));
     }
 
     HWND addCheckbox(HWND parent, int id, const wchar_t* text, int x, int y, int width = 360)
@@ -550,6 +575,19 @@ class LastfmPreferencesPage : public CWindowImpl<LastfmPreferencesPage, CWindow>
         return addDarkControl(::CreateWindowExW(
             0, L"BUTTON", text, WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTOCHECKBOX, x, y, width, 22, parent,
             reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), core_api::get_my_instance(), nullptr));
+    }
+
+    HWND addButton(HWND parent, const wchar_t* text, int x, int y)
+    {
+        return addDarkControl(::CreateWindowExW(0, L"BUTTON", text, WS_CHILD | WS_VISIBLE | WS_TABSTOP, x, y, 240, 26,
+                                                parent, nullptr, core_api::get_my_instance(), nullptr));
+    }
+
+    HWND addStatusRow(HWND parent, int y)
+    {
+        addLabel(parent, L"Status:", 10, y);
+        return addDarkControl(::CreateWindowExW(0, L"STATIC", L"", WS_CHILD | WS_VISIBLE | SS_LEFT, 170, y + 3, 420, 40,
+                                                parent, nullptr, core_api::get_my_instance(), nullptr));
     }
 
     HWND addCombo(HWND parent, int id, int x, int y, std::initializer_list<const wchar_t*> items)
@@ -581,6 +619,21 @@ class LastfmPreferencesPage : public CWindowImpl<LastfmPreferencesPage, CWindow>
         TabCtrl_InsertItem(tabs_, index, &item);
     }
 
+    void createServicesPage()
+    {
+        HWND page = pages_[TabServices];
+        addHeader(page, L"Last.fm", 10, 10);
+        authButton_ = addButton(page, L"Authenticate", 170, 40);
+        authStatus_ = addStatusRow(page, 76);
+
+        addHeader(page, L"ListenBrainz", 10, 130);
+        addLabel(page, L"User token:", 10, 160);
+        listenbrainzToken_ = addEdit(page, IdListenBrainzToken, 170, 160, ES_PASSWORD);
+        edits_[IdListenBrainzToken] = listenbrainzToken_;
+        listenbrainzButton_ = addButton(page, L"Authenticate", 170, 196);
+        listenbrainzStatus_ = addStatusRow(page, 232);
+    }
+
     void createScrobblingPage()
     {
         HWND page = pages_[TabScrobbling];
@@ -598,16 +651,7 @@ class LastfmPreferencesPage : public CWindowImpl<LastfmPreferencesPage, CWindow>
         consoleCombo_ = addCombo(page, IdConsoleCombo, 170, 218, {L"None", L"Basic", L"Debug"});
 
         addHeader(page, L"Playback Menu", 10, 264);
-        showPlaybackMenu_ = addCheckbox(page, IdShowPlaybackMenu, L"Show Last.fm in the Playback menu", 170, 294);
-
-        addHeader(page, L"Authentication", 10, 338);
-        authButton_ =
-            addDarkControl(::CreateWindowExW(0, L"BUTTON", L"Authenticate", WS_CHILD | WS_VISIBLE | WS_TABSTOP, 170,
-                                             368, 240, 26, page, nullptr, core_api::get_my_instance(), nullptr));
-        addLabel(page, L"Status:", 10, 404);
-        authStatus_ = addDarkControl(::CreateWindowExW(
-            0, L"STATIC", L"", WS_CHILD | WS_VISIBLE | SS_LEFT, 170, 407, 420, 40, page,
-            reinterpret_cast<HMENU>(static_cast<INT_PTR>(IdAuthStatus)), core_api::get_my_instance(), nullptr));
+        showPlaybackMenu_ = addCheckbox(page, IdShowPlaybackMenu, L"Show Scrobbling in the Playback menu", 170, 294);
     }
 
     void createTagsPage()
@@ -649,8 +693,9 @@ class LastfmPreferencesPage : public CWindowImpl<LastfmPreferencesPage, CWindow>
                 ::MoveWindow(item.second, rc.left, rc.top, fieldWidth, rc.bottom - rc.top, TRUE);
             }
 
-        if (authStatus_)
-            ::MoveWindow(authStatus_, 170, 407, std::max(240, width - 210), 40, TRUE);
+        for (HWND status : {authStatus_, listenbrainzStatus_})
+            if (status)
+                ::SetWindowPos(status, nullptr, 0, 0, std::max(240, width - 210), 40, SWP_NOMOVE | SWP_NOZORDER);
     }
 
     void showSelectedTab()
@@ -705,7 +750,10 @@ class LastfmPreferencesPage : public CWindowImpl<LastfmPreferencesPage, CWindow>
         const Authenticator& authenticator = LastfmCore::instance().authenticator();
         const auto& [flowText, awaitsCompletion] = kAuthFlow[static_cast<std::size_t>(authenticator.flowStatus())];
         const LastfmAuthState state = lastfmGetAuthState();
-        const std::string text = state.isAuthenticated ? "Authenticated as " + state.username + "." : flowText;
+        const std::string text =
+            state.isAuthenticated
+                ? authenticatedStatusText(state.username, LastfmCore::instance().scrobbler().pendingCount())
+                : flowText;
         setWindowUtf8(authStatus_, text);
         if (state.isAuthenticated && lastfmApiKeyRejected())
             setWindowUtf8(authStatus_, "Last.fm rejected the API key. Pending scrobbles are kept.");
@@ -714,6 +762,25 @@ class LastfmPreferencesPage : public CWindowImpl<LastfmPreferencesPage, CWindow>
                                       : awaitsCompletion    ? L"Complete Authentication"
                                                             : L"Authenticate");
         ::EnableWindow(authButton_, !authenticator.flowBusy());
+
+        const bool listenbrainzAuthenticated = listenbrainzIsAuthenticated();
+        const ListenBrainzFlow listenbrainzFlowState = listenbrainzFlow();
+        const auto& [listenbrainzFlowText, listenbrainzAwaitsCompletion] =
+            kListenBrainzFlow[static_cast<std::size_t>(listenbrainzFlowState)];
+        setWindowUtf8(listenbrainzStatus_,
+                      listenbrainzAuthenticated
+                          ? authenticatedStatusText(listenbrainzUsername(), listenbrainzPendingCount())
+                          : listenbrainzFlowText);
+
+        ::SetWindowTextW(listenbrainzButton_, listenbrainzAuthenticated      ? L"Clear Authentication"
+                                              : listenbrainzAwaitsCompletion ? L"Complete Authentication"
+                                                                             : L"Authenticate");
+
+        const bool listenbrainzChecking = listenbrainzFlowState == ListenBrainzFlow::Checking;
+        ::EnableWindow(listenbrainzButton_, !listenbrainzChecking);
+        ::EnableWindow(listenbrainzToken_, !listenbrainzAuthenticated && !listenbrainzChecking);
+        if (listenbrainzAuthenticated && ::GetWindowTextLengthW(listenbrainzToken_) > 0)
+            ::SetWindowTextW(listenbrainzToken_, L"");
     }
 
     void refreshDynamicEnabledState()
@@ -801,6 +868,9 @@ class LastfmPreferencesPage : public CWindowImpl<LastfmPreferencesPage, CWindow>
     HWND consoleCombo_ = nullptr;
     HWND authStatus_ = nullptr;
     HWND authButton_ = nullptr;
+    HWND listenbrainzToken_ = nullptr;
+    HWND listenbrainzButton_ = nullptr;
+    HWND listenbrainzStatus_ = nullptr;
     HWND disableNowPlaying_ = nullptr;
     HWND onlyLibrary_ = nullptr;
     HWND dynamicLabel_ = nullptr;

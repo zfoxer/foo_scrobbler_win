@@ -5,11 +5,11 @@
 
 ### Foo Scrobbler for Windows    
 
-**Release:** 2.0.3  
+**Release:** 2.5.0  
 **License:** MIT  
 **Copyright:** © 2025–2026 Konstantinos Kyriakopoulos  
 
-A native and original Last.fm scrobbler component (foo_scrobbler_win) for foobar2000 on Windows. It submits “Now Playing” and scrobbles using the official Last.fm Scrobbling 2.0 API, applies strict playback qualification rules, and keeps a local queue when you’re offline. Once authenticated, it runs quietly in the background.
+A native and original Last.fm & ListenBrainz scrobbler component (foo_scrobbler_win) for foobar2000 on Windows. It submits “Now Playing” and scrobbles using the official Last.fm Scrobbling 2.0 and ListenBrainz APIs, applies strict playback qualification rules, and keeps a local queue when you’re offline. Once authenticated, it runs quietly in the background.
 
 
 **OS support:** Windows 10 (x86, x64) and Windows 11 (x64, arm64ec) for foobar2000 v2.0+
@@ -23,12 +23,12 @@ For the port of Foo Scrobbler to the **fooyin** player [see here](https://github
 
 1. In foobar2000, go to **Preferences → Components**.
 2. Install: **foo_scrobbler_win.fb2k-component**.
-3. [Authenticate](https://github.com/zfoxer/foo_scrobbler_win/wiki/Authentication) once with your Lastfm account through the browse flow.  
+3. [Authenticate](https://github.com/zfoxer/foo_scrobbler_win/wiki/Authentication) once with your Last.fm account through the browse flow (or via token for ListenBrainz).  
 4. Play music. Scrobbling happens automatically.
 
 
 ### Where the UI lives
-- Main menu: **Playback → Last.fm**
+- Main menu: **Playback → Scrobbling**
 - Settings: **File → Preferences → Tools → Foo Scrobbler**
 
 
@@ -37,7 +37,7 @@ For the port of Foo Scrobbler to the **fooyin** player [see here](https://github
 - Sends **Now Playing** when appropriate (aligned with Last.fm Scrobbling 2.0 expectations).
 - Scrobbles only after playback qualifies (e.g., **50% played** or **240 seconds**, whichever comes first).
 - Uses validation to prevent malformed or duplicate submissions.
-- If Last.fm can’t be reached, scrobbles are **queued locally**.
+- If Last.fm or ListenBrainz can’t be reached, scrobbles are **queued locally**.
 - When connectivity returns, the queue is **flushed automatically**.
 
 
@@ -46,7 +46,7 @@ For the port of Foo Scrobbler to the **fooyin** player [see here](https://github
 - **Native component**: Runs inside foobar2000 on Windows, no wrappers, not a port.  
 - **Predictable rules**: Deterministic scrobble qualification.  
 - **Offline caching**: Stores failed scrobbles and submits them later.  
-- **Now Playing**: Handles Last.fm Now Playing updates correctly.  
+- **Now Playing**: Handles Last.fm & ListenBrainz Now Playing updates correctly.  
 - **One-time auth**: Requires authentication only once.  
 - **Low overhead**: Lean implementation with no third-party dependencies.  
 - **Playback validation**: Rejects malformed, invalid, or duplicate scrobbles.  
@@ -74,6 +74,11 @@ For the port of Foo Scrobbler to the **fooyin** player [see here](https://github
 <summary><strong>Show changelog</strong></summary>
 
 <pre>
+2.5.0    2026-12-09
+Add Last.fm stats support via the Playback menu -> Scrobbling -> Last.fm Statistics.
+Add ListenBrainz scrobbling support.
+Add handling of the new Last.fm error code 33 for methods with Pro requirement as temporary.
+
 2.0.3    2026-11-25
 Treat 10 & 26 Last.fm error codes of api key rejection as temporary.
 Debounce NP dispatch when rapidly traversing tracks.
