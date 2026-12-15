@@ -1,5 +1,5 @@
 //
-//  lastfm_prefs_pane.cpp
+//  prefs_pane.cpp
 //  foo_scrobbler_win
 //
 //  (c) 2025-2026 by Konstantinos Kyriakopoulos
@@ -9,7 +9,7 @@
 
 #include "debug.h"
 #include "lastfm_core.h"
-#include "lastfm_settings.h"
+#include "settings.h"
 #include "lastfm_state.h"
 #include "listenbrainz.h"
 
@@ -27,7 +27,7 @@
 
 namespace
 {
-static const GUID GUID_LASTFM_PREFERENCES_PAGE = {
+static const GUID GUID_PREFERENCES_PAGE = {
     0x00b3d05b, 0x178d, 0x44bd, {0x85, 0x00, 0x48, 0x81, 0x9c, 0xba, 0x1c, 0xd6}};
 
 constexpr int kEditRightMargin = 24;
@@ -82,24 +82,27 @@ struct TextFieldSetting
 };
 
 const TextFieldSetting kTagFields[] = {
-    {IdArtistTf, L"Artist:", lastfm::settings::artistTitleFormat, lastfm::settings::setArtistTitleFormat, "[%Artist%]"},
-    {IdAlbumArtistTf, L"Album artist:", lastfm::settings::albumArtistTitleFormat,
-     lastfm::settings::setAlbumArtistTitleFormat, "[%Album Artist%]"},
-    {IdTitleTf, L"Title:", lastfm::settings::titleTitleFormat, lastfm::settings::setTitleTitleFormat, "[%Title%]"},
-    {IdAlbumTf, L"Album:", lastfm::settings::albumTitleFormat, lastfm::settings::setAlbumTitleFormat, "[%Album%]"},
-    {IdMbidTf, L"MusicBrainz track ID:", lastfm::settings::mbidTitleFormat, lastfm::settings::setMbidTitleFormat,
-     "[%Musicbrainz_Trackid%]"},
+    {IdArtistTf, L"Artist:", foo_scrobbler::settings::artistTitleFormat, foo_scrobbler::settings::setArtistTitleFormat,
+     "[%Artist%]"},
+    {IdAlbumArtistTf, L"Album artist:", foo_scrobbler::settings::albumArtistTitleFormat,
+     foo_scrobbler::settings::setAlbumArtistTitleFormat, "[%Album Artist%]"},
+    {IdTitleTf, L"Title:", foo_scrobbler::settings::titleTitleFormat, foo_scrobbler::settings::setTitleTitleFormat,
+     "[%Title%]"},
+    {IdAlbumTf, L"Album:", foo_scrobbler::settings::albumTitleFormat, foo_scrobbler::settings::setAlbumTitleFormat,
+     "[%Album%]"},
+    {IdMbidTf, L"MusicBrainz track ID:", foo_scrobbler::settings::mbidTitleFormat,
+     foo_scrobbler::settings::setMbidTitleFormat, "[%Musicbrainz_Trackid%]"},
 };
 
 const TextFieldSetting kExclusionFields[] = {
-    {IdExcludeArtists, L"Artists:", lastfm::settings::excludedArtistsPatternList,
-     lastfm::settings::setExcludedArtistsPatternList, ""},
-    {IdExcludeTitles, L"Titles:", lastfm::settings::excludedTitlesPatternList,
-     lastfm::settings::setExcludedTitlesPatternList, ""},
-    {IdExcludeAlbums, L"Albums:", lastfm::settings::excludedAlbumsPatternList,
-     lastfm::settings::setExcludedAlbumsPatternList, ""},
-    {IdExcludeTf, L"Title Formatting:", lastfm::settings::excludedTitleFormatExpression,
-     lastfm::settings::setExcludedTitleFormatExpression, ""},
+    {IdExcludeArtists, L"Artists:", foo_scrobbler::settings::excludedArtistsPatternList,
+     foo_scrobbler::settings::setExcludedArtistsPatternList, ""},
+    {IdExcludeTitles, L"Titles:", foo_scrobbler::settings::excludedTitlesPatternList,
+     foo_scrobbler::settings::setExcludedTitlesPatternList, ""},
+    {IdExcludeAlbums, L"Albums:", foo_scrobbler::settings::excludedAlbumsPatternList,
+     foo_scrobbler::settings::setExcludedAlbumsPatternList, ""},
+    {IdExcludeTf, L"Title Formatting:", foo_scrobbler::settings::excludedTitleFormatExpression,
+     foo_scrobbler::settings::setExcludedTitleFormatExpression, ""},
 };
 
 struct TemplateSetting
@@ -116,16 +119,17 @@ struct TemplateSetting
 
 const TemplateSetting kTemplates[] = {
     {IdTemplateGenre, IdTemplateGenreValue, L"Genre is:", "%Genre%", false,
-     lastfm::settings::excludedGenreTemplateValueList, lastfm::settings::setExcludedGenreTemplateValueList, "Podcast"},
+     foo_scrobbler::settings::excludedGenreTemplateValueList,
+     foo_scrobbler::settings::setExcludedGenreTemplateValueList, "Podcast"},
     {IdTemplateMediaKind, IdTemplateMediaKindValue, L"Media kind is:", "%Media Kind%", false,
-     lastfm::settings::excludedMediaKindTemplateValueList, lastfm::settings::setExcludedMediaKindTemplateValueList,
-     "Audiobook"},
+     foo_scrobbler::settings::excludedMediaKindTemplateValueList,
+     foo_scrobbler::settings::setExcludedMediaKindTemplateValueList, "Audiobook"},
     {IdTemplatePath, IdTemplatePathValue, L"Path contains:", "$if2(%Path%,) $if2(%FOO_SCROBBLER_PATH%,)", true,
-     lastfm::settings::excludedPathTemplateValueList, lastfm::settings::setExcludedPathTemplateValueList,
+     foo_scrobbler::settings::excludedPathTemplateValueList, foo_scrobbler::settings::setExcludedPathTemplateValueList,
      ".mpc; /other/"},
     {IdTemplateComment, IdTemplateCommentValue, L"Comment contains:", "%Comment%", true,
-     lastfm::settings::excludedCommentTemplateValueList, lastfm::settings::setExcludedCommentTemplateValueList,
-     "Interview"},
+     foo_scrobbler::settings::excludedCommentTemplateValueList,
+     foo_scrobbler::settings::setExcludedCommentTemplateValueList, "Interview"},
 };
 
 template <typename Callback> void forEachTextSetting(Callback callback)
@@ -285,7 +289,7 @@ const std::pair<const char*, bool> kAuthFlow[] = {{"User not authenticated.", fa
                                                   {"Could not complete authentication. Please try again.", true},
                                                   {"Authentication failed. Please try again.", false},
                                                   {"Authentication cleared. Pending scrobbles are kept.", false}};
-static_assert(std::size(kAuthFlow) == static_cast<std::size_t>(Authenticator::FlowStatus::Cleared) + 1);
+static_assert(std::size(kAuthFlow) == static_cast<std::size_t>(LastfmAuthenticator::FlowStatus::Cleared) + 1);
 
 const std::pair<const char*, bool> kListenBrainzFlow[] = {
     {"User not authenticated.", false},
@@ -302,12 +306,13 @@ std::string authenticatedStatusText(const std::string& user, std::size_t pending
     return pending ? text + " " + std::to_string(pending) + " pending." : text;
 }
 
-class LastfmPreferencesPage : public CWindowImpl<LastfmPreferencesPage, CWindow>, public preferences_page_instance
+class FooScrobblerPreferencesPage : public CWindowImpl<FooScrobblerPreferencesPage, CWindow>,
+                                    public preferences_page_instance
 {
   public:
-    using Base = CWindowImpl<LastfmPreferencesPage, CWindow>;
+    using Base = CWindowImpl<FooScrobblerPreferencesPage, CWindow>;
 
-    explicit LastfmPreferencesPage(preferences_page_callback::ptr callback) : callback_(callback)
+    explicit FooScrobblerPreferencesPage(preferences_page_callback::ptr callback) : callback_(callback)
     {
     }
 
@@ -319,7 +324,7 @@ class LastfmPreferencesPage : public CWindowImpl<LastfmPreferencesPage, CWindow>
                             WS_EX_CONTROLPARENT);
     }
 
-    BEGIN_MSG_MAP(LastfmPreferencesPage)
+    BEGIN_MSG_MAP(FooScrobblerPreferencesPage)
     MESSAGE_HANDLER(WM_CREATE, OnCreate)
     MESSAGE_HANDLER(WM_DESTROY, OnDestroy)
     MESSAGE_HANDLER(WM_SHOWWINDOW, OnShowWindow)
@@ -339,15 +344,15 @@ class LastfmPreferencesPage : public CWindowImpl<LastfmPreferencesPage, CWindow>
 
     void apply() override
     {
-        lastfm::settings::setConsoleLevel(comboSelection(consoleCombo_));
-        lastfmSetLogLevelFromConsoleChoice(lastfm::settings::consoleLevel());
+        foo_scrobbler::settings::setConsoleLevel(comboSelection(consoleCombo_));
+        setLogLevelFromConsoleChoice(foo_scrobbler::settings::consoleLevel());
 
-        lastfm::settings::setShowPlaybackMenu(checked(showPlaybackMenu_));
+        foo_scrobbler::settings::setShowPlaybackMenu(checked(showPlaybackMenu_));
 
-        lastfm::settings::setDisableNowPlaying(checked(disableNowPlaying_));
-        lastfm::settings::setOnlyScrobbleFromMediaLibrary(checked(onlyLibrary_));
-        lastfm::settings::setDynamicSourcesMode(comboSelection(dynamicCombo_));
-        lastfm::settings::setTreatVariousArtistsAsEmpty(checked(treatVariousArtists_));
+        foo_scrobbler::settings::setDisableNowPlaying(checked(disableNowPlaying_));
+        foo_scrobbler::settings::setOnlyScrobbleFromMediaLibrary(checked(onlyLibrary_));
+        foo_scrobbler::settings::setDynamicSourcesMode(comboSelection(dynamicCombo_));
+        foo_scrobbler::settings::setTreatVariousArtistsAsEmpty(checked(treatVariousArtists_));
 
         forEachTextSetting([this](int id, const auto& setting) { setting.setValue(getText(id)); });
 
@@ -359,11 +364,11 @@ class LastfmPreferencesPage : public CWindowImpl<LastfmPreferencesPage, CWindow>
     {
         loading_ = true;
 
-        setComboSelection(consoleCombo_, lastfm::settings::ConsoleBasic);
+        setComboSelection(consoleCombo_, foo_scrobbler::settings::ConsoleBasic);
         setChecked(showPlaybackMenu_, true);
         setChecked(disableNowPlaying_, false);
         setChecked(onlyLibrary_, false);
-        setComboSelection(dynamicCombo_, lastfm::settings::DynamicSourcesNowPlayingAndScrobbling);
+        setComboSelection(dynamicCombo_, foo_scrobbler::settings::DynamicSourcesNowPlayingAndScrobbling);
         setChecked(treatVariousArtists_, false);
 
         forEachTextSetting([this](int id, const auto& setting) { setText(id, setting.defaultValue); });
@@ -477,7 +482,7 @@ class LastfmPreferencesPage : public CWindowImpl<LastfmPreferencesPage, CWindow>
 
         if (reinterpret_cast<HWND>(lp) == authButton_)
         {
-            Authenticator& authenticator = LastfmCore::instance().authenticator();
+            LastfmAuthenticator& authenticator = LastfmCore::instance().authenticator();
             lastfmIsAuthenticated() ? authenticator.clearAuthentication() : authenticator.authenticateAsync();
             refreshAuthStatus();
         }
@@ -717,12 +722,12 @@ class LastfmPreferencesPage : public CWindowImpl<LastfmPreferencesPage, CWindow>
     void loadSettings()
     {
         loading_ = true;
-        setComboSelection(consoleCombo_, lastfm::settings::consoleLevel());
-        setChecked(showPlaybackMenu_, lastfm::settings::showPlaybackMenu());
-        setChecked(disableNowPlaying_, lastfm::settings::disableNowPlaying());
-        setChecked(onlyLibrary_, lastfm::settings::onlyScrobbleFromMediaLibrary());
-        setComboSelection(dynamicCombo_, lastfm::settings::configuredDynamicSourcesMode());
-        setChecked(treatVariousArtists_, lastfm::settings::treatVariousArtistsAsEmpty());
+        setComboSelection(consoleCombo_, foo_scrobbler::settings::consoleLevel());
+        setChecked(showPlaybackMenu_, foo_scrobbler::settings::showPlaybackMenu());
+        setChecked(disableNowPlaying_, foo_scrobbler::settings::disableNowPlaying());
+        setChecked(onlyLibrary_, foo_scrobbler::settings::onlyScrobbleFromMediaLibrary());
+        setComboSelection(dynamicCombo_, foo_scrobbler::settings::configuredDynamicSourcesMode());
+        setChecked(treatVariousArtists_, foo_scrobbler::settings::treatVariousArtistsAsEmpty());
 
         forEachTextSetting([this](int id, const auto& setting) { setText(id, setting.getValue()); });
 
@@ -734,12 +739,12 @@ class LastfmPreferencesPage : public CWindowImpl<LastfmPreferencesPage, CWindow>
 
     bool hasChanged() const
     {
-        bool changed = comboSelection(consoleCombo_) != lastfm::settings::consoleLevel() ||
-                       checked(showPlaybackMenu_) != lastfm::settings::showPlaybackMenu() ||
-                       checked(disableNowPlaying_) != lastfm::settings::disableNowPlaying() ||
-                       checked(onlyLibrary_) != lastfm::settings::onlyScrobbleFromMediaLibrary() ||
-                       comboSelection(dynamicCombo_) != lastfm::settings::configuredDynamicSourcesMode() ||
-                       checked(treatVariousArtists_) != lastfm::settings::treatVariousArtistsAsEmpty();
+        bool changed = comboSelection(consoleCombo_) != foo_scrobbler::settings::consoleLevel() ||
+                       checked(showPlaybackMenu_) != foo_scrobbler::settings::showPlaybackMenu() ||
+                       checked(disableNowPlaying_) != foo_scrobbler::settings::disableNowPlaying() ||
+                       checked(onlyLibrary_) != foo_scrobbler::settings::onlyScrobbleFromMediaLibrary() ||
+                       comboSelection(dynamicCombo_) != foo_scrobbler::settings::configuredDynamicSourcesMode() ||
+                       checked(treatVariousArtists_) != foo_scrobbler::settings::treatVariousArtistsAsEmpty();
         forEachTextSetting([this, &changed](int id, const auto& setting)
                            { changed = changed || getText(id) != setting.getValue(); });
         return changed;
@@ -747,7 +752,7 @@ class LastfmPreferencesPage : public CWindowImpl<LastfmPreferencesPage, CWindow>
 
     void refreshAuthStatus()
     {
-        const Authenticator& authenticator = LastfmCore::instance().authenticator();
+        const LastfmAuthenticator& authenticator = LastfmCore::instance().authenticator();
         const auto& [flowText, awaitsCompletion] = kAuthFlow[static_cast<std::size_t>(authenticator.flowStatus())];
         const LastfmAuthState state = lastfmGetAuthState();
         const std::string text =
@@ -881,7 +886,7 @@ class LastfmPreferencesPage : public CWindowImpl<LastfmPreferencesPage, CWindow>
     fb2k::CCoreDarkModeHooks dark_;
 };
 
-class lastfm_preferences_page : public preferences_page_impl<LastfmPreferencesPage>
+class foo_scrobbler_preferences_page : public preferences_page_impl<FooScrobblerPreferencesPage>
 {
   public:
     const char* get_name() override
@@ -890,7 +895,7 @@ class lastfm_preferences_page : public preferences_page_impl<LastfmPreferencesPa
     }
     GUID get_guid() override
     {
-        return GUID_LASTFM_PREFERENCES_PAGE;
+        return GUID_PREFERENCES_PAGE;
     }
     GUID get_parent_guid() override
     {
@@ -898,5 +903,5 @@ class lastfm_preferences_page : public preferences_page_impl<LastfmPreferencesPa
     }
 };
 
-preferences_page_factory_t<lastfm_preferences_page> g_lastfmPreferencesPageFactory;
+preferences_page_factory_t<foo_scrobbler_preferences_page> g_fooScrobblerPreferencesPageFactory;
 } // namespace

@@ -10,7 +10,7 @@
 #include "lastfm_auth.h"
 #include "lastfm_no.h"
 #include "lastfm_state.h"
-#include "lastfm_util.h"
+#include "util.h"
 #include "debug.h"
 
 #include <foobar2000/SDK/foobar2000.h>
@@ -23,13 +23,13 @@ namespace
 static std::string lastfmPendingToken;
 }
 
-bool hasPendingToken()
+bool lastfmHasPendingToken()
 {
     return !lastfmPendingToken.empty();
 }
 
 // Get token & browser URL
-bool beginAuth(std::string& outAuthUrl)
+bool lastfmBeginAuth(std::string& outAuthUrl)
 {
     outAuthUrl.clear();
     lastfmPendingToken.clear();
@@ -39,7 +39,7 @@ bool beginAuth(std::string& outAuthUrl)
 
     if (apiKey.empty() || apiSecret.empty())
     {
-        LFM_INFO("Last.fm API key/secret not configured.");
+        FS_INFO("Last.fm API key/secret not configured.");
         return false;
     }
 
@@ -55,7 +55,7 @@ bool beginAuth(std::string& outAuthUrl)
         sig += kv.second;
     }
     sig += apiSecret;
-    sig = lastfm::util::md5HexLower(sig);
+    sig = foo_scrobbler::util::md5HexLower(sig);
 
     pfc::string8 url;
     url << "https://ws.audioscrobbler.com/2.0/?method=auth.getToken"
@@ -63,16 +63,16 @@ bool beginAuth(std::string& outAuthUrl)
 
     pfc::string8 body;
     std::string httpError;
-    if (!lastfm::util::httpGetToString(url, body, httpError))
+    if (!foo_scrobbler::util::httpGetToString(url, body, httpError))
     {
-        LFM_INFO("Last.fm auth.getToken request failed: " << (httpError.empty() ? "unknown error" : httpError.c_str()));
+        FS_INFO("Last.fm auth.getToken request failed: " << (httpError.empty() ? "unknown error" : httpError.c_str()));
         return false;
     }
 
     std::string token;
-    if (!lastfm::util::json::findString(body.c_str(), "token", token) || token.empty())
+    if (!foo_scrobbler::util::json::findString(body.c_str(), "token", token) || token.empty())
     {
-        LFM_INFO("Last.fm auth.getToken: token not found. (response omitted, size=" << body.get_length() << ")");
+        FS_INFO("Last.fm auth.getToken: token not found. (response omitted, size=" << body.get_length() << ")");
         return false;
     }
 
@@ -86,13 +86,13 @@ bool beginAuth(std::string& outAuthUrl)
 }
 
 // Using the stored token, call auth.getSession
-LastfmSessionResult completeAuthFromCallbackUrl(const std::string& callbackUrl, LastfmAuthState& authState)
+LastfmSessionResult lastfmCompleteAuthFromCallbackUrl(const std::string& callbackUrl, LastfmAuthState& authState)
 {
     (void)callbackUrl;
 
     if (lastfmPendingToken.empty())
     {
-        LFM_DEBUG("Last.fm no pending token. Run beginAuth() first.");
+        FS_DEBUG("Last.fm no pending token. Run lastfmBeginAuth() first.");
         return LastfmSessionResult::FAILED;
     }
 
@@ -101,7 +101,7 @@ LastfmSessionResult completeAuthFromCallbackUrl(const std::string& callbackUrl, 
 
     if (apiKey.empty() || apiSecret.empty())
     {
-        LFM_INFO("Last.fm API key/secret not configured.");
+        FS_INFO("Last.fm API key/secret not configured.");
         return LastfmSessionResult::FAILED;
     }
 
@@ -118,7 +118,7 @@ LastfmSessionResult completeAuthFromCallbackUrl(const std::string& callbackUrl, 
         sig += kv.second;
     }
     sig += apiSecret;
-    sig = lastfm::util::md5HexLower(sig);
+    sig = foo_scrobbler::util::md5HexLower(sig);
 
     pfc::string8 url;
     url << "https://ws.audioscrobbler.com/2.0/?method=auth.getSession"
@@ -127,18 +127,18 @@ LastfmSessionResult completeAuthFromCallbackUrl(const std::string& callbackUrl, 
 
     pfc::string8 body;
     std::string httpError;
-    if (!lastfm::util::httpGetToString(url, body, httpError))
+    if (!foo_scrobbler::util::httpGetToString(url, body, httpError))
     {
-        LFM_INFO(
+        FS_INFO(
             "Last.fm auth.getSession request failed: " << (httpError.empty() ? "unknown error" : httpError.c_str()));
         return LastfmSessionResult::FAILED;
     }
 
-    const lastfm::util::LastfmApiErrorInfo apiError = lastfm::util::extractLastfmApiError(body.c_str());
+    const foo_scrobbler::util::LastfmApiErrorInfo apiError = foo_scrobbler::util::extractLastfmApiError(body.c_str());
     if (apiError.hasError)
     {
-        LFM_INFO("Last.fm auth.getSession: API error " << apiError.errorCode << (apiError.message.empty() ? "" : ": ")
-                                                       << apiError.message.c_str());
+        FS_INFO("Last.fm auth.getSession: API error " << apiError.errorCode << (apiError.message.empty() ? "" : ": ")
+                                                      << apiError.message.c_str());
         switch (apiError.errorCode)
         {
         case 14:
@@ -155,15 +155,14 @@ LastfmSessionResult completeAuthFromCallbackUrl(const std::string& callbackUrl, 
     std::string key;
 
     // Documented shape: {"session":{"name":...,"key":...,"subscriber":0}}
-    if (!lastfm::util::json::findString(body.c_str(), "session.name", name) || name.empty())
+    if (!foo_scrobbler::util::json::findString(body.c_str(), "session.name", name) || name.empty())
     {
-        LFM_INFO("Last.fm auth.getSession: username not found. (response omitted, size=" << body.get_length() << ")");
+        FS_INFO("Last.fm auth.getSession: username not found. (response omitted, size=" << body.get_length() << ")");
         return LastfmSessionResult::FAILED;
     }
-    if (!lastfm::util::json::findString(body.c_str(), "session.key", key) || key.empty())
+    if (!foo_scrobbler::util::json::findString(body.c_str(), "session.key", key) || key.empty())
     {
-        LFM_INFO("Last.fm auth.getSession: session key not found. (response omitted, size=" << body.get_length()
-                                                                                            << ")");
+        FS_INFO("Last.fm auth.getSession: session key not found. (response omitted, size=" << body.get_length() << ")");
         return LastfmSessionResult::FAILED;
     }
 
@@ -171,14 +170,14 @@ LastfmSessionResult completeAuthFromCallbackUrl(const std::string& callbackUrl, 
     authState.sessionKey = key;
     authState.isAuthenticated = true;
 
-    LFM_INFO("Last.fm authentication complete. User: " << authState.username.c_str());
+    FS_INFO("Last.fm authentication complete. User: " << authState.username.c_str());
     lastfmPendingToken.clear();
     return LastfmSessionResult::SUCCESS;
 }
 
-void logout()
+void lastfmLogout()
 {
-    LFM_INFO("Last.fm clearing stored session.");
+    FS_INFO("Last.fm clearing stored session.");
     LastfmAuthState state;
     state.isAuthenticated = false;
     state.username.clear();

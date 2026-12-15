@@ -7,7 +7,7 @@
 
 #include "stdafx.h"
 
-#include "lastfm_authenticator.h"
+#include "util.h"
 #include "lastfm_stats.h"
 
 #include <foobar2000/SDK/coreDarkMode.h>
@@ -276,7 +276,7 @@ class LastfmStatsWindow : public CWindowImpl<LastfmStatsWindow>,
     void listSubItemClicked(ctx_t, size_t item, size_t) override
     {
         if (item < rows_.size() && rows_[item].url.starts_with("https://"))
-            openBrowserUrl(rows_[item].url);
+            foo_scrobbler::util::openBrowserUrl(rows_[item].url);
     }
 
     CListControl::cellType_t listCellType(cellsCtx_t, size_t item, size_t subItem) override

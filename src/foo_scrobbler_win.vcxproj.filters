@@ -18,19 +18,19 @@
     <ClCompile Include="main.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="lastfm_scrobbler.cpp">
+    <ClCompile Include="scrobble_pipeline.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="lastfm_state.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="lastfm_tracker.cpp">
+    <ClCompile Include="playback_tracker.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="lastfm_web_api.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="lastfm_worker.cpp">
+    <ClCompile Include="scrobble_worker.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="debug.cpp">
@@ -48,25 +48,25 @@
     <ClCompile Include="lastfm_core.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="lastfm_menu.cpp">
+    <ClCompile Include="scrobbling_menu.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="lastfm_no.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="lastfm_prefs_pane.cpp">
+    <ClCompile Include="prefs_pane.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="lastfm_queue.cpp">
+    <ClCompile Include="scrobble_queue.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="lastfm_util.cpp">
+    <ClCompile Include="util.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="lastfm_exclusion_filters.cpp">
+    <ClCompile Include="exclusion_filters.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="lastfm_settings.cpp">
+    <ClCompile Include="settings.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="lastfm_stats.cpp">
@@ -98,40 +98,40 @@
     <ClInclude Include="lastfm_core.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="lastfm_menu.h">
+    <ClInclude Include="scrobbling_menu.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="lastfm_no.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="lastfm_prefs_pane.h">
+    <ClInclude Include="prefs_pane.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="lastfm_queue.h">
+    <ClInclude Include="scrobble_queue.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="lastfm_rules.h">
+    <ClInclude Include="scrobble_rules.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="lastfm_scrobbler.h">
+    <ClInclude Include="scrobble_pipeline.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="lastfm_state.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="lastfm_track_info.h">
+    <ClInclude Include="track_info.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="lastfm_tracker.h">
+    <ClInclude Include="playback_tracker.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="lastfm_util.h">
+    <ClInclude Include="util.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="lastfm_web_api.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="lastfm_worker.h">
+    <ClInclude Include="scrobble_worker.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="version.h">
@@ -149,16 +149,16 @@
     <ClInclude Include="debug.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="lastfm_scrobble_result.h">
+    <ClInclude Include="scrobble_result.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="lastfm_settings.h">
+    <ClInclude Include="settings.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="lastfm_exclusion_filters.h">
+    <ClInclude Include="exclusion_filters.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="lastfm_scrobble_api.h">
+    <ClInclude Include="scrobble_api.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="lastfm_stats.h">

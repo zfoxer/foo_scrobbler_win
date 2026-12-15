@@ -1,5 +1,5 @@
 //
-//  lastfm_worker.cpp
+//  scrobble_worker.cpp
 //  foo_scrobbler_win
 //
 //  (c) 2025-2026 by Konstantinos Kyriakopoulos
@@ -7,7 +7,7 @@
 
 #include "stdafx.h"
 
-#include "lastfm_worker.h"
+#include "scrobble_worker.h"
 #include "debug.h"
 
 #include <algorithm>
@@ -16,17 +16,18 @@
 
 using namespace std::chrono;
 
-LastfmWorker::LastfmWorker(IScrobbleApi& client, LastfmQueue& queue, Config cfg, std::function<void()> onInvalidSession)
+ScrobbleWorker::ScrobbleWorker(IScrobbleApi& client, ScrobbleQueue& queue, Config cfg,
+                               std::function<void()> onInvalidSession)
     : client_(client), queue_(queue), cfg_(cfg), onInvalidSession_(std::move(onInvalidSession))
 {
 }
 
-LastfmWorker::~LastfmWorker()
+ScrobbleWorker::~ScrobbleWorker()
 {
     stop();
 }
 
-bool LastfmWorker::start()
+bool ScrobbleWorker::start()
 {
     bool expected = false;
     if (!running_.compare_exchange_strong(expected, true))
@@ -37,7 +38,7 @@ bool LastfmWorker::start()
     return true;
 }
 
-void LastfmWorker::stop()
+void ScrobbleWorker::stop()
 {
     // Make shutdown visible ASAP (before any further wake/commands)
     shuttingDown_.store(true, std::memory_order_release);
@@ -59,12 +60,12 @@ void LastfmWorker::stop()
         worker_.join();
 }
 
-void LastfmWorker::wake()
+void ScrobbleWorker::wake()
 {
     cv_.notify_one();
 }
 
-void LastfmWorker::enqueue(const Command& cmd)
+void ScrobbleWorker::enqueue(const Command& cmd)
 {
     std::lock_guard<std::mutex> lock(mtx_);
 
@@ -87,7 +88,7 @@ void LastfmWorker::enqueue(const Command& cmd)
     cmds_.push_back(cmd);
 }
 
-void LastfmWorker::postNowPlaying(const LastfmTrackInfo& track)
+void ScrobbleWorker::postNowPlaying(const TrackInfo& track)
 {
     if (shuttingDown_.load(std::memory_order_acquire) || !running_.load(std::memory_order_acquire) ||
         stopRequested_.load())
@@ -101,7 +102,7 @@ void LastfmWorker::postNowPlaying(const LastfmTrackInfo& track)
     wake();
 }
 
-void LastfmWorker::postDrain()
+void ScrobbleWorker::postDrain()
 {
     if (shuttingDown_.load(std::memory_order_acquire) || !running_.load(std::memory_order_acquire) ||
         stopRequested_.load())
@@ -111,7 +112,7 @@ void LastfmWorker::postDrain()
     wake();
 }
 
-void LastfmWorker::postDrainAfter(std::chrono::milliseconds delay)
+void ScrobbleWorker::postDrainAfter(std::chrono::milliseconds delay)
 {
     if (shuttingDown_.load(std::memory_order_acquire) || !running_.load(std::memory_order_acquire) ||
         stopRequested_.load())
@@ -121,7 +122,7 @@ void LastfmWorker::postDrainAfter(std::chrono::milliseconds delay)
     wake();
 }
 
-void LastfmWorker::postAuthRecovered()
+void ScrobbleWorker::postAuthRecovered()
 {
     if (shuttingDown_.load(std::memory_order_acquire) || !running_.load(std::memory_order_acquire) ||
         stopRequested_.load())
@@ -131,7 +132,7 @@ void LastfmWorker::postAuthRecovered()
     wake();
 }
 
-void LastfmWorker::postInvalidSession()
+void ScrobbleWorker::postInvalidSession()
 {
     // Block side-effects until auth is fixed. Drop pending NowPlaying.
     {
@@ -141,9 +142,9 @@ void LastfmWorker::postInvalidSession()
     authBlocked_.store(true);
 }
 
-void LastfmWorker::threadMain()
+void ScrobbleWorker::threadMain()
 {
-    LFM_DEBUG(client_.name() << " worker: started.");
+    FS_DEBUG(client_.name() << " worker: started.");
 
     for (;;)
     {
@@ -218,10 +219,10 @@ void LastfmWorker::threadMain()
             break;
     }
 
-    LFM_DEBUG(client_.name() << " worker: stopped.");
+    FS_DEBUG(client_.name() << " worker: stopped.");
 }
 
-void LastfmWorker::handle(const Command& cmd)
+void ScrobbleWorker::handle(const Command& cmd)
 {
     if (shuttingDown_.load(std::memory_order_acquire))
         return;
@@ -242,9 +243,9 @@ void LastfmWorker::handle(const Command& cmd)
     }
 }
 
-void LastfmWorker::handleNowPlayingIfReady()
+void ScrobbleWorker::handleNowPlayingIfReady()
 {
-    std::optional<LastfmTrackInfo> t;
+    std::optional<TrackInfo> t;
 
     {
         std::lock_guard<std::mutex> lock(mtx_);
@@ -269,8 +270,8 @@ void LastfmWorker::handleNowPlayingIfReady()
 
     if (t->artist.empty() || t->title.empty())
     {
-        const LastfmScrobbleResult removeResult = client_.removeNowPlaying(httpAbort_);
-        if (removeResult == LastfmScrobbleResult::INVALID_SESSION && onInvalidSession_)
+        const ScrobbleResult removeResult = client_.removeNowPlaying(httpAbort_);
+        if (removeResult == ScrobbleResult::INVALID_SESSION && onInvalidSession_)
             onInvalidSession_();
         return;
     }
@@ -278,12 +279,12 @@ void LastfmWorker::handleNowPlayingIfReady()
     if (client_.isSuspended())
         return;
 
-    const LastfmScrobbleResult result = client_.updateNowPlaying(*t, httpAbort_);
-    if (result == LastfmScrobbleResult::INVALID_SESSION && onInvalidSession_)
+    const ScrobbleResult result = client_.updateNowPlaying(*t, httpAbort_);
+    if (result == ScrobbleResult::INVALID_SESSION && onInvalidSession_)
         onInvalidSession_();
 }
 
-void LastfmWorker::handleDrain()
+void ScrobbleWorker::handleDrain()
 {
     if (shuttingDown_.load(std::memory_order_acquire))
         return;

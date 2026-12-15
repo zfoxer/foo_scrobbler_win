@@ -1,5 +1,5 @@
 //
-//  lastfm_settings.cpp
+//  settings.cpp
 //  foo_scrobbler_win
 //
 //  (c) 2025-2026 by Konstantinos Kyriakopoulos
@@ -7,13 +7,15 @@
 
 #include "stdafx.h"
 
-#include "lastfm_settings.h"
+#include "settings.h"
+#include "debug.h"
 
 #include <foobar2000/SDK/foobar2000.h>
 
 #include <algorithm>
 #include <cstddef>
 #include <iterator>
+#include <mutex>
 
 namespace
 {
@@ -131,7 +133,7 @@ int booleanRadioChoice(const BooleanRadioOption* options, std::size_t count, int
 }
 } // namespace
 
-namespace lastfm::settings
+namespace foo_scrobbler::settings
 {
 
 int consoleLevel()
@@ -191,7 +193,7 @@ void setDynamicSourcesMode(int value)
     setBooleanRadioChoice(kDynamicOptions, std::size(kDynamicOptions), value);
 }
 
-#define LASTFM_STRING_SETTINGS(X)                                                                                      \
+#define STRING_SETTINGS(X)                                                                                             \
     X(artistTitleFormat, setArtistTitleFormat, kArtistTf, "[%Artist%]")                                                \
     X(albumArtistTitleFormat, setAlbumArtistTitleFormat, kAlbumArtistTf, "[%Album Artist%]")                           \
     X(titleTitleFormat, setTitleTitleFormat, kTitleTf, "[%Title%]")                                                    \
@@ -218,10 +220,10 @@ void setDynamicSourcesMode(int value)
         setString(key, value);                                                                                         \
     }
 
-LASTFM_STRING_SETTINGS(DEFINE_STRING_SETTING)
+STRING_SETTINGS(DEFINE_STRING_SETTING)
 
 #undef DEFINE_STRING_SETTING
-#undef LASTFM_STRING_SETTINGS
+#undef STRING_SETTINGS
 
 bool treatVariousArtistsAsEmpty()
 {
@@ -233,4 +235,44 @@ void setTreatVariousArtistsAsEmpty(bool enabled)
     setBool(kTreatVariousArtistsAsEmpty, enabled);
 }
 
-} // namespace lastfm::settings
+} // namespace foo_scrobbler::settings
+
+static const GUID GUID_CFG_SCROBBLING_PAUSED = {
+    0xc44cbaca, 0xa412, 0x4cd7, {0x8e, 0xb4, 0xac, 0xa9, 0x7a, 0x5e, 0x1c, 0x95}};
+
+static cfg_bool cfgScrobblingPaused(GUID_CFG_SCROBBLING_PAUSED, false);
+static std::mutex pauseMutex;
+
+bool scrobblingIsPaused()
+{
+    std::lock_guard<std::mutex> lock(pauseMutex);
+    return cfgScrobblingPaused.get();
+}
+
+void scrobblingResume()
+{
+    FS_DEBUG("Clearing suspend state.");
+
+    {
+        std::lock_guard<std::mutex> lock(pauseMutex);
+        cfgScrobblingPaused.set(false);
+    }
+
+    pfc::string_formatter f;
+    f << "Suspended=" << (scrobblingIsPaused() ? "yes" : "no");
+    FS_INFO(f.c_str());
+}
+
+void scrobblingPause()
+{
+    FS_DEBUG("Suspending current user.");
+
+    {
+        std::lock_guard<std::mutex> lock(pauseMutex);
+        cfgScrobblingPaused.set(true);
+    }
+
+    pfc::string_formatter f;
+    f << "Suspended=" << (scrobblingIsPaused() ? "yes" : "no");
+    FS_INFO(f.c_str());
+}
