@@ -51,11 +51,21 @@ static bool readHttpStreamToString(file::ptr stream, pfc::string8& outBody, std:
         return false;
     }
 
+    http_reply::ptr reply;
+    pfc::string8 status;
+    if (stream->service_query_t(reply))
+        reply->get_status(status);
+    if (status.contains("204"))
+        return true;
+    outError = status.c_str();
+
     pfc::string8 line;
     while (!stream->is_eof(abort))
     {
         line.reset();
         stream->read_string_raw(line, abort);
+        if (line.is_empty())
+            return !outBody.is_empty();
         outBody += line;
     }
 
@@ -188,6 +198,53 @@ bool isNetworkStreamPath(const char* path)
     return (std::strncmp(path, "http://", 7) == 0) || (std::strncmp(path, "https://", 8) == 0) ||
            (std::strncmp(path, "mms://", 6) == 0) || (std::strncmp(path, "rtsp://", 7) == 0) ||
            (std::strncmp(path, "icy://", 6) == 0);
+}
+
+std::string mp3RecordingMbid(const char* path)
+{
+    if (isNetworkStreamPath(path) || pfc::stricmp_ascii(pfc::string_extension(path), "mp3") != 0)
+        return {};
+
+    auto size = [](const unsigned char* b, unsigned bits)
+    {
+        t_uint32 n = 0;
+        for (int i = 0; i < 4; ++i)
+            n = (n << bits) | b[i];
+        return n;
+    };
+
+    try
+    {
+        file_ptr f;
+        filesystem::g_open_read(f, path, fb2k::noAbort);
+        unsigned char tag[10], frame[10];
+        f->read_object(tag, sizeof(tag), fb2k::noAbort);
+        if (std::memcmp(tag, "ID3", 3) != 0 || tag[3] < 3 || tag[3] > 4 || (tag[5] & 0xC0) != 0)
+            return {};
+
+        const t_uint64 end = 10 + size(tag + 6, 7);
+        for (t_uint64 pos = 10; pos + 10 <= end;)
+        {
+            f->seek(pos, fb2k::noAbort);
+            f->read_object(frame, sizeof(frame), fb2k::noAbort);
+            const t_uint32 len = size(frame + 4, tag[3] == 4 ? 7 : 8);
+            if (frame[0] == 0)
+                break;
+
+            char data[87];
+            if (std::memcmp(frame, "UFID", 4) == 0 && frame[9] == 0 && len >= 59 && len <= sizeof(data))
+            {
+                f->read_object(data, len, fb2k::noAbort);
+                if (std::memcmp(data, "http://musicbrainz.org", 23) == 0)
+                    return std::string(data + 23, 36);
+            }
+            pos += 10 + len;
+        }
+    }
+    catch (const std::exception&)
+    {
+    }
+    return {};
 }
 
 // A single CJK ideograph / kana / hangul syllable is information-dense and is a legitimate track title.

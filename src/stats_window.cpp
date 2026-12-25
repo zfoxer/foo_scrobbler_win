@@ -1,5 +1,5 @@
 //
-//  lastfm_stats_window.cpp
+//  stats_window.cpp
 //  foo_scrobbler_win
 //
 //  (c) 2025-2026 by Konstantinos Kyriakopoulos
@@ -8,7 +8,7 @@
 #include "stdafx.h"
 
 #include "util.h"
-#include "lastfm_stats.h"
+#include "scrobble_stats.h"
 
 #include <foobar2000/SDK/coreDarkMode.h>
 #include <helpers/win32_misc.h>
@@ -16,6 +16,7 @@
 #include <libPPUI/CListControlOwnerData.h>
 #include <libPPUI/DarkMode-CHyperLink.h>
 
+#include <map>
 #include <vector>
 
 namespace
@@ -32,16 +33,16 @@ enum ControlId
 constexpr DWORD kStyle = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_CLIPCHILDREN;
 constexpr DWORD kExStyle = WS_EX_DLGMODALFRAME | WS_EX_CONTROLPARENT;
 
-class LastfmStatsWindow : public CWindowImpl<LastfmStatsWindow>,
-                          private IListControlOwnerDataSource,
-                          private IListControlOwnerDataCells
+class StatsWindow : public CWindowImpl<StatsWindow>,
+                    private IListControlOwnerDataSource,
+                    private IListControlOwnerDataCells
 {
   public:
-    static inline LastfmStatsWindow* instance = nullptr;
+    static inline std::map<ScrobbleStats*, StatsWindow*> windows;
 
     DECLARE_WND_CLASS_EX(L"{D7126552-2EE5-4562-AAD6-488AF1F21B6F}", CS_HREDRAW | CS_VREDRAW, COLOR_BTNFACE)
 
-    LastfmStatsWindow() : list_(this, this)
+    explicit StatsWindow(ScrobbleStats& stats) : stats_(stats), list_(this, this)
     {
     }
 
@@ -50,8 +51,15 @@ class LastfmStatsWindow : public CWindowImpl<LastfmStatsWindow>,
         RECT rc{0, 0, scale(600), scale(460)};
         ::AdjustWindowRectEx(&rc, kStyle, FALSE, kExStyle);
         minSize_ = {rc.right - rc.left, rc.bottom - rc.top};
-        if (Create(owner, rc, L"Last.fm Statistics", kStyle, kExStyle))
+        const pfc::stringcvt::string_wide_from_utf8 title((stats_.name + " Statistics").c_str());
+        if (Create(owner, rc, title.get_ptr(), kStyle, kExStyle))
+        {
+            const int shift = scale(32) * (static_cast<int>(windows.size()) - 1);
             CenterWindow();
+            GetWindowRect(&rc);
+            ::OffsetRect(&rc, shift, shift);
+            MoveWindow(&rc);
+        }
     }
 
     void reload()
@@ -68,17 +76,17 @@ class LastfmStatsWindow : public CWindowImpl<LastfmStatsWindow>,
             list_.ResizeColumn(1, CListControlHeaderImpl::columnWidthAuto);
         }
         for (std::size_t i = 0; i < 3; ++i)
-            list_.SetColumn(i, LASTFM_STATS_TABS[tab][i + 1], UINT32_MAX, false);
-        rows_ = lastfmStatsRows(tab, period,
-                                []
-                                {
-                                    if (instance)
-                                        instance->reload();
-                                });
+            list_.SetColumn(i, STATS_TABS[tab][i + 1], UINT32_MAX, false);
+        rows_ = stats_.rows(tab, period,
+                            [stats = &stats_]
+                            {
+                                if (StatsWindow* window = windows[stats])
+                                    window->reload();
+                            });
         list_.ReloadData();
     }
 
-    BEGIN_MSG_MAP(LastfmStatsWindow)
+    BEGIN_MSG_MAP(StatsWindow)
     MESSAGE_HANDLER(WM_CREATE, OnCreate)
     MESSAGE_HANDLER(WM_DESTROY, OnDestroy)
     MESSAGE_HANDLER(WM_ERASEBKGND, OnEraseBkgnd)
@@ -94,10 +102,10 @@ class LastfmStatsWindow : public CWindowImpl<LastfmStatsWindow>,
   private:
     LRESULT OnCreate(UINT, WPARAM, LPARAM, BOOL&)
     {
-        instance = this;
+        windows[&stats_] = this;
 
         tabs_ = addControl(WC_TABCONTROLW, L"", WS_CLIPSIBLINGS, IdTabs);
-        for (const auto& tab : LASTFM_STATS_TABS)
+        for (const auto& tab : STATS_TABS)
         {
             pfc::stringcvt::string_wide_from_utf8 label(tab[0]);
             TCITEMW item{};
@@ -108,9 +116,9 @@ class LastfmStatsWindow : public CWindowImpl<LastfmStatsWindow>,
         TabCtrl_SetCurSel(tabs_, 0);
 
         period_ = addControl(WC_COMBOBOXW, L"", CBS_DROPDOWNLIST | WS_VSCROLL, IdPeriod);
-        for (const auto& period : LASTFM_STATS_PERIODS)
+        for (const auto& period : stats_.periods)
             ::SendMessageW(period_, CB_ADDSTRING, 0,
-                           reinterpret_cast<LPARAM>(pfc::stringcvt::string_wide_from_utf8(period[1]).get_ptr()));
+                           reinterpret_cast<LPARAM>(pfc::stringcvt::string_wide_from_utf8(period.label).get_ptr()));
         ::SendMessageW(period_, CB_SETCURSEL, 0, 0);
 
         refresh_ = addControl(L"BUTTON", L"Refresh", 0, IdRefresh);
@@ -121,9 +129,9 @@ class LastfmStatsWindow : public CWindowImpl<LastfmStatsWindow>,
         list_.AddColumn("", CListControlHeaderImpl::columnWidthAuto);
         list_.AddColumnEx("", 120, HDF_RIGHT);
 
-        credit_.Create(m_hWnd, nullptr, pfc::stringcvt::string_wide_from_utf8(LASTFM_STATS_CREDIT[0]).get_ptr(),
+        credit_.Create(m_hWnd, nullptr, pfc::stringcvt::string_wide_from_utf8(stats_.credit).get_ptr(),
                        WS_CHILD | WS_VISIBLE | WS_TABSTOP | SS_RIGHT, 0, IdCredit);
-        credit_.SetHyperLink(pfc::stringcvt::string_wide_from_utf8(LASTFM_STATS_CREDIT[1]).get_ptr());
+        credit_.SetHyperLink(pfc::stringcvt::string_wide_from_utf8(stats_.creditUrl).get_ptr());
 
         ::EnumChildWindows(m_hWnd, setChildFont, reinterpret_cast<LPARAM>(font_.m_hFont));
         ::SetWindowPos(tabs_, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
@@ -144,7 +152,7 @@ class LastfmStatsWindow : public CWindowImpl<LastfmStatsWindow>,
 
     void OnFinalMessage(HWND) override
     {
-        instance = nullptr;
+        windows[&stats_] = nullptr;
         delete this;
     }
 
@@ -185,7 +193,7 @@ class LastfmStatsWindow : public CWindowImpl<LastfmStatsWindow>,
 
     LRESULT OnClose(UINT, WPARAM, LPARAM, BOOL&)
     {
-        lastfmStatsClear();
+        stats_.clear();
         ShowWindow(SW_HIDE);
         return 0;
     }
@@ -207,7 +215,7 @@ class LastfmStatsWindow : public CWindowImpl<LastfmStatsWindow>,
                 reload();
             break;
         case IdRefresh:
-            lastfmStatsClear();
+            stats_.clear();
             reload();
             break;
         case IDCANCEL:
@@ -264,7 +272,7 @@ class LastfmStatsWindow : public CWindowImpl<LastfmStatsWindow>,
 
     pfc::string8 listGetSubItemText(ctx_t, size_t item, size_t subItem) override
     {
-        const LastfmStatsRow& row = rows_[item];
+        const StatsRow& row = rows_[item];
         return (subItem == 0 ? row.rank : subItem == 1 ? row.text : row.value).c_str();
     }
 
@@ -286,7 +294,8 @@ class LastfmStatsWindow : public CWindowImpl<LastfmStatsWindow>,
         return &PFC_SINGLETON(CListCell_Text);
     }
 
-    std::vector<LastfmStatsRow> rows_;
+    ScrobbleStats& stats_;
+    std::vector<StatsRow> rows_;
     CListControlOwnerDataCells list_;
     DarkMode::CHyperLink credit_;
     CFont font_{AtlCreateControlFont()};
@@ -299,13 +308,14 @@ class LastfmStatsWindow : public CWindowImpl<LastfmStatsWindow>,
 };
 } // namespace
 
-void lastfmShowStatsWindow()
+void showStatsWindow(ScrobbleStats& stats)
 {
-    if (!LastfmStatsWindow::instance)
-        (new LastfmStatsWindow())->create(core_api::get_main_window());
-    if (LastfmStatsWindow* window = LastfmStatsWindow::instance)
+    StatsWindow*& window = StatsWindow::windows[&stats];
+    if (!window)
+        (new StatsWindow(stats))->create(core_api::get_main_window());
+    if (window)
     {
-        lastfmStatsClear();
+        stats.clear();
         window->ShowWindow(SW_SHOW);
         ::SetForegroundWindow(*window);
         window->reload();

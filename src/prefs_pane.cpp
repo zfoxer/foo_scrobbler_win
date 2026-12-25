@@ -101,7 +101,10 @@ const TextFieldSetting kExclusionFields[] = {
      foo_scrobbler::settings::setExcludedTitlesPatternList, ""},
     {IdExcludeAlbums, L"Albums:", foo_scrobbler::settings::excludedAlbumsPatternList,
      foo_scrobbler::settings::setExcludedAlbumsPatternList, ""},
-    {IdExcludeTf, L"Title Formatting:", foo_scrobbler::settings::excludedTitleFormatExpression,
+};
+
+const TextFieldSetting kExclusionTfFields[] = {
+    {IdExcludeTf, L"Expression:", foo_scrobbler::settings::excludedTitleFormatExpression,
      foo_scrobbler::settings::setExcludedTitleFormatExpression, ""},
 };
 
@@ -120,16 +123,16 @@ struct TemplateSetting
 const TemplateSetting kTemplates[] = {
     {IdTemplateGenre, IdTemplateGenreValue, L"Genre is:", "%Genre%", false,
      foo_scrobbler::settings::excludedGenreTemplateValueList,
-     foo_scrobbler::settings::setExcludedGenreTemplateValueList, "Podcast"},
+     foo_scrobbler::settings::setExcludedGenreTemplateValueList, ""},
     {IdTemplateMediaKind, IdTemplateMediaKindValue, L"Media kind is:", "%Media Kind%", false,
      foo_scrobbler::settings::excludedMediaKindTemplateValueList,
-     foo_scrobbler::settings::setExcludedMediaKindTemplateValueList, "Audiobook"},
+     foo_scrobbler::settings::setExcludedMediaKindTemplateValueList, ""},
     {IdTemplatePath, IdTemplatePathValue, L"Path contains:", "$if2(%Path%,) $if2(%FOO_SCROBBLER_PATH%,)", true,
      foo_scrobbler::settings::excludedPathTemplateValueList, foo_scrobbler::settings::setExcludedPathTemplateValueList,
-     ".mpc; /other/"},
+     ""},
     {IdTemplateComment, IdTemplateCommentValue, L"Comment contains:", "%Comment%", true,
      foo_scrobbler::settings::excludedCommentTemplateValueList,
-     foo_scrobbler::settings::setExcludedCommentTemplateValueList, "Interview"},
+     foo_scrobbler::settings::setExcludedCommentTemplateValueList, ""},
 };
 
 template <typename Callback> void forEachTextSetting(Callback callback)
@@ -137,6 +140,8 @@ template <typename Callback> void forEachTextSetting(Callback callback)
     for (const auto& field : kTagFields)
         callback(field.id, field);
     for (const auto& field : kExclusionFields)
+        callback(field.id, field);
+    for (const auto& field : kExclusionTfFields)
         callback(field.id, field);
     for (const auto& field : kTemplates)
         callback(field.editId, field);
@@ -673,6 +678,9 @@ class FooScrobblerPreferencesPage : public CWindowImpl<FooScrobblerPreferencesPa
         HWND page = pages_[TabExclusions];
         addHeader(page, L"Text or Regex", 10, 10);
         int y = addTextFields(page, kExclusionFields, 40);
+
+        addHeader(page, L"Title Formatting", 10, y + 8);
+        y = addTextFields(page, kExclusionTfFields, y + 38);
 
         addHeader(page, L"TF Templates", 10, y + 8);
         y += 38;

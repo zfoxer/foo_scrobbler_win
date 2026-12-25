@@ -72,13 +72,19 @@
     <ClCompile Include="lastfm_stats.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="lastfm_stats_window.cpp">
+    <ClCompile Include="stats_window.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="listenbrainz.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="listenbrainz_client.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="listenbrainz_stats.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="scrobble_stats.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="scrobbling.cpp">
@@ -168,6 +174,12 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="listenbrainz_client.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="listenbrainz_stats.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="scrobble_stats.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="scrobbling.h">

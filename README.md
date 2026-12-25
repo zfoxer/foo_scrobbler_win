@@ -5,7 +5,7 @@
 
 ### Foo Scrobbler for Windows    
 
-**Release:** 2.5.0  
+**Release:** 2.5.3  
 **License:** MIT  
 **Copyright:** © 2025–2026 Konstantinos Kyriakopoulos  
 
@@ -74,6 +74,15 @@ For the port of Foo Scrobbler to the **fooyin** player [see here](https://github
 <summary><strong>Show changelog</strong></summary>
 
 <pre>
+2.5.3    2026-12-29
+Extend the Last.fm stats with more metrics.
+Add ListenBrainz stats support via the Playback menu -> Scrobbling -> ListenBrainz Statistics.
+Submit the remaining MusicBrainz IDs to ListenBrainz.
+Read the UFID tag in MP3 files when needed.
+Pause scrobbling separately for each service via the Playback menu.
+Fix a rare endless loop on HTTP replies without length.
+Move the Title Formatting exclusion text field to its own section.
+
 2.5.0    2026-12-09
 Add Last.fm stats support via the Playback menu -> Scrobbling -> Last.fm Statistics.
 Add ListenBrainz scrobbling support.

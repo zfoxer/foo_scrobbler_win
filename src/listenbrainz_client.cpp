@@ -27,7 +27,7 @@ std::mutex paceMutex;
 std::chrono::steady_clock::time_point lastRequest;
 
 bool request(const char* path, const std::string& token, const std::string* json, Value& outReply,
-             abort_callback& abort)
+             abort_callback& abort, int retryDelay = 0, bool retryFailure = true)
 {
     {
         std::lock_guard<std::mutex> lock(paceMutex);
@@ -51,16 +51,26 @@ bool request(const char* path, const std::string& token, const std::string* json
     if (!ok)
     {
         FS_INFO("ListenBrainz HTTP failure: " << (error.empty() ? "unknown error" : error.c_str()));
-        return false;
+        return retryFailure && retryDelay >= 1 && retryDelay <= 10 && abort.sleep_ex(retryDelay) &&
+               request(path, token, json, outReply, abort, retryDelay + 1, false);
     }
 
-    if (!foo_scrobbler::util::json::parse(body.c_str(), outReply))
-    {
-        FS_INFO("ListenBrainz response is not valid JSON (size=" << body.get_length() << ")");
-        return false;
-    }
+    if (!json && body.is_empty())
+        return true;
 
-    return true;
+    int code = 0;
+    const bool valid = foo_scrobbler::util::json::parse(body.c_str(), outReply);
+    if (!valid)
+        FS_INFO("ListenBrainz response is not valid JSON (size=" << body.get_length() << ", " << error.c_str() << ")");
+    else if (const Value* value = outReply.at("code"))
+        value->asInt(code);
+
+    if ((valid && code < 500) || retryDelay < 1 || retryDelay > 10)
+        return valid;
+
+    FS_INFO("ListenBrainz retry in " << retryDelay << " s (" << error.c_str() << ")");
+    outReply = Value();
+    return abort.sleep_ex(retryDelay) && request(path, token, json, outReply, abort, retryDelay + 1);
 }
 
 int apiError(const Value& reply, std::string& outMessage, int quietCode = 0)
@@ -108,6 +118,31 @@ bool isUuid(const std::string& value)
     return true;
 }
 
+std::string extraMbidsJson(const std::string& packed)
+{
+    const char* const keys[] = {"release_mbid", "release_group_mbid", "track_mbid", "artist_mbids", "work_mbids"};
+    std::string ids[5], token, json;
+    std::size_t field = 0;
+    for (const char c : packed + "|")
+    {
+        if (std::isxdigit((unsigned char)c) || c == '-')
+        {
+            token += c;
+            continue;
+        }
+
+        if (field < 5 && isUuid(token) && (field >= 3 || ids[field].empty()))
+            ids[field] += (ids[field].empty() ? "" : ",") + jsonString(token);
+        token.clear();
+        field += c == '|';
+    }
+
+    for (std::size_t i = 0; i < 5; ++i)
+        if (!ids[i].empty())
+            json += std::string("\"") + keys[i] + "\":" + (i >= 3 ? "[" + ids[i] + "]" : ids[i]) + ",";
+    return json;
+}
+
 std::string listenJson(const TrackInfo& track, std::time_t listenedAt)
 {
     std::string json = "{";
@@ -119,7 +154,7 @@ std::string listenJson(const TrackInfo& track, std::time_t listenedAt)
     if (!track.album.empty())
         json += ",\"release_name\":" + jsonString(track.album);
 
-    json += ",\"additional_info\":{";
+    json += ",\"additional_info\":{" + extraMbidsJson(track.extraMbids);
     if (isUuid(track.mbid))
         json += "\"recording_mbid\":" + jsonString(track.mbid) + ",";
 
@@ -159,6 +194,11 @@ ListenBrainzTokenCheck listenbrainzValidateToken(const std::string& token, std::
                                                                : ListenBrainzTokenCheck::Failed;
 }
 
+bool listenbrainzGet(const std::string& path, Value& outReply, abort_callback& abort)
+{
+    return request(path.c_str(), listenbrainzToken(), nullptr, outReply, abort, 1);
+}
+
 bool ListenBrainzClient::isAuthenticated() const
 {
     return listenbrainzIsAuthenticated();
@@ -166,7 +206,7 @@ bool ListenBrainzClient::isAuthenticated() const
 
 bool ListenBrainzClient::isSuspended() const
 {
-    return scrobblingIsPaused();
+    return scrobblingIsPaused(ScrobbleService::ListenBrainz);
 }
 
 ScrobbleResult ListenBrainzClient::submit(const char* path, const std::string& json, abort_callback& abort,

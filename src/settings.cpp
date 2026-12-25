@@ -203,11 +203,10 @@ void setDynamicSourcesMode(int value)
     X(excludedTitlesPatternList, setExcludedTitlesPatternList, kExcludeTitles, "")                                     \
     X(excludedAlbumsPatternList, setExcludedAlbumsPatternList, kExcludeAlbums, "")                                     \
     X(excludedTitleFormatExpression, setExcludedTitleFormatExpression, kExcludeTf, "")                                 \
-    X(excludedGenreTemplateValueList, setExcludedGenreTemplateValueList, kExcludeTemplateGenre, "Podcast")             \
-    X(excludedMediaKindTemplateValueList, setExcludedMediaKindTemplateValueList, kExcludeTemplateMediaKind,            \
-      "Audiobook")                                                                                                     \
-    X(excludedPathTemplateValueList, setExcludedPathTemplateValueList, kExcludeTemplatePath, ".mpc; /other/")          \
-    X(excludedCommentTemplateValueList, setExcludedCommentTemplateValueList, kExcludeTemplateComment, "Interview")
+    X(excludedGenreTemplateValueList, setExcludedGenreTemplateValueList, kExcludeTemplateGenre, "")                    \
+    X(excludedMediaKindTemplateValueList, setExcludedMediaKindTemplateValueList, kExcludeTemplateMediaKind, "")        \
+    X(excludedPathTemplateValueList, setExcludedPathTemplateValueList, kExcludeTemplatePath, "")                       \
+    X(excludedCommentTemplateValueList, setExcludedCommentTemplateValueList, kExcludeTemplateComment, "")
 
 #define DEFINE_STRING_SETTING(getter, setter, key, defaultValue)                                                       \
     std::string getter()                                                                                               \
@@ -240,39 +239,33 @@ void setTreatVariousArtistsAsEmpty(bool enabled)
 static const GUID GUID_CFG_SCROBBLING_PAUSED = {
     0xc44cbaca, 0xa412, 0x4cd7, {0x8e, 0xb4, 0xac, 0xa9, 0x7a, 0x5e, 0x1c, 0x95}};
 
+static const GUID GUID_CFG_PAUSED_SERVICES = {
+    0xd5f29910, 0x9204, 0x49f8, {0x91, 0x78, 0xb4, 0x07, 0x72, 0x0d, 0x5c, 0x6b}};
+
 static cfg_bool cfgScrobblingPaused(GUID_CFG_SCROBBLING_PAUSED, false);
+static cfg_int cfgPausedServices(GUID_CFG_PAUSED_SERVICES, -1);
 static std::mutex pauseMutex;
 
-bool scrobblingIsPaused()
+static int pausedServicesLocked()
+{
+    const int services = static_cast<int>(cfgPausedServices.get());
+    return services >= 0 ? services : cfgScrobblingPaused.get() ? 3 : 0;
+}
+
+bool scrobblingIsPaused(ScrobbleService service)
 {
     std::lock_guard<std::mutex> lock(pauseMutex);
-    return cfgScrobblingPaused.get();
+    return pausedServicesLocked() & static_cast<int>(service);
 }
 
-void scrobblingResume()
+void scrobblingSetPaused(ScrobbleService service, bool paused)
 {
-    FS_DEBUG("Clearing suspend state.");
-
     {
         std::lock_guard<std::mutex> lock(pauseMutex);
-        cfgScrobblingPaused.set(false);
+        const int bit = static_cast<int>(service);
+        cfgPausedServices.set(paused ? pausedServicesLocked() | bit : pausedServicesLocked() & ~bit);
     }
 
-    pfc::string_formatter f;
-    f << "Suspended=" << (scrobblingIsPaused() ? "yes" : "no");
-    FS_INFO(f.c_str());
-}
-
-void scrobblingPause()
-{
-    FS_DEBUG("Suspending current user.");
-
-    {
-        std::lock_guard<std::mutex> lock(pauseMutex);
-        cfgScrobblingPaused.set(true);
-    }
-
-    pfc::string_formatter f;
-    f << "Suspended=" << (scrobblingIsPaused() ? "yes" : "no");
-    FS_INFO(f.c_str());
+    FS_INFO((service == ScrobbleService::Lastfm ? "Last.fm" : "ListenBrainz")
+            << " suspended=" << (paused ? "yes" : "no"));
 }

@@ -323,14 +323,16 @@
     <ClCompile Include="settings.cpp" />
     <ClCompile Include="lastfm_state.cpp" />
     <ClCompile Include="lastfm_stats.cpp" />
-    <ClCompile Include="lastfm_stats_window.cpp" />
+    <ClCompile Include="stats_window.cpp" />
     <ClCompile Include="playback_tracker.cpp" />
     <ClCompile Include="util.cpp" />
     <ClCompile Include="lastfm_web_api.cpp" />
     <ClCompile Include="scrobble_worker.cpp" />
     <ClCompile Include="listenbrainz.cpp" />
     <ClCompile Include="listenbrainz_client.cpp" />
+    <ClCompile Include="listenbrainz_stats.cpp" />
     <ClCompile Include="main.cpp" />
+    <ClCompile Include="scrobble_stats.cpp" />
     <ClCompile Include="scrobbling.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -359,6 +361,8 @@
     <ClInclude Include="scrobble_worker.h" />
     <ClInclude Include="listenbrainz.h" />
     <ClInclude Include="listenbrainz_client.h" />
+    <ClInclude Include="listenbrainz_stats.h" />
+    <ClInclude Include="scrobble_stats.h" />
     <ClInclude Include="scrobbling.h" />
     <ClInclude Include="sdk_bootstrap.h" />
     <ClInclude Include="stdafx.h" />
