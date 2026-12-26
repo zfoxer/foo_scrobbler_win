@@ -415,7 +415,7 @@ void PlaybackTracker::on_playback_time(double time)
     // If we deferred an eligible scrobble while blocked, do not fire mid-track after unblock.
     // It will be handled on stop / new-track boundaries.
     if (local.state == LocalScrobbleState::DeferredUntilBoundary ||
-        local.state == LocalScrobbleState::WaitingForMetadata || !scrobblingAnyAuthenticated())
+        local.state == LocalScrobbleState::WaitingForMetadata || !scrobblingAnyAccount())
         return;
 
     submitLocalScrobbleIfNeeded(true);
@@ -521,7 +521,7 @@ void PlaybackTracker::submitLocalScrobbleIfNeeded(bool allowFilterRecovery)
         return;
     }
 
-    if (!scrobblingAnyAuthenticated())
+    if (!scrobblingAnyAccount())
         return;
 
     local.state = LocalScrobbleState::Submitted;
@@ -749,7 +749,7 @@ void PlaybackTracker::submitDynamicPendingIfAny()
     if (scrobblingIsPaused())
         return;
 
-    if (!scrobblingAnyAuthenticated())
+    if (!scrobblingAnyAccount())
         return;
 
     const file_info* pendingSegmentInfo = dynamic.havePendingSegmentInfo ? &dynamic.pendingSegmentInfo : nullptr;
