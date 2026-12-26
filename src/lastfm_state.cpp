@@ -66,7 +66,6 @@ void lastfmClearAuthentication()
         std::lock_guard<std::mutex> lock(authMutex);
         user = cfgLastfmUsername.get();
         cfgLastfmAuthenticated.set(false);
-        cfgLastfmUsername.set("");
         cfgLastfmSessionKey.set("");
     }
 

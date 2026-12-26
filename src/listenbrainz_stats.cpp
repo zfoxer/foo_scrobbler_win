@@ -59,7 +59,7 @@ class ListenBrainzStats : public ScrobbleStats
 
     std::string user() const override
     {
-        return listenbrainzUsername();
+        return listenbrainzIsAuthenticated() ? listenbrainzUsername() : "";
     }
 
   protected:
