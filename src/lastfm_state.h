@@ -34,4 +34,3 @@ void lastfmClearAuthentication();
 // Queue ownership (prevents cross-account submission)
 pfc::string8 lastfmGetQueueOwnerUsername();
 void lastfmSetQueueOwnerUsername(const char* username);
-void lastfmClearQueueOwnerUsername();

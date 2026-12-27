@@ -85,9 +85,3 @@ void lastfmSetQueueOwnerUsername(const char* username)
     std::lock_guard<std::mutex> lock(authMutex);
     cfgLastfmQueueOwner.set(username ? username : "");
 }
-
-void lastfmClearQueueOwnerUsername()
-{
-    std::lock_guard<std::mutex> lock(authMutex);
-    cfgLastfmQueueOwner.set("");
-}
